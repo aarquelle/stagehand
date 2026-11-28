@@ -640,11 +640,18 @@
 
   show <_stage-direction-inline>: it => {
     set text(size:12pt,style: "italic", stage-direction-color)
-    it
+    if speaker-layout == "fancy" {
+      align(center)[
+        #block(sticky: true, below:0.65em)[
+          #it
+        ]
+      ]
+    } else if speaker-layout == "concise" or speaker-layout == "blockage"{
+      it
+    }
   }
 
 
-/*
   show <parenthetical>: it => {
     if speaker-layout == "fancy" {
       align(center)[
@@ -656,7 +663,7 @@
       stage-direction(blocked: false)[(#it)]
     }
   }
-*/
+
 
     show <speaker>: it => {
       parbreak()
@@ -774,9 +781,9 @@
   [
     #name<speaker>
     #if t != false [#metadata(t)<tagged_speaker>]
-    #if(p != none) [
-        #p<parenthetical>
-    ]
+    #if(p != none) {
+      stage-direction(blocked:false)[(#p)] 
+    }
   ]
 }
 
