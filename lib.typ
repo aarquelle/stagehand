@@ -5,7 +5,7 @@
 #let _blockage-indent = state("stagehand-blockage-indent", none)
 #let _speaker-function = state("stagehand-speaker-function", none)
 #let _using-presence = state("stagehand-presence", false)
-#let _indent-width = state("stagehand-indent-width", none)
+
 
 #let to-string(it) = {
   if it == none {
@@ -134,7 +134,11 @@
   speaker-function: smallcaps,
   break-size: 900,
   parentheses-mean-stage-directions: true,
-  stage-direction-color: gray,
+  stage-direction-font: (
+   size: 12pt,
+   style: "italic",
+   fill: gray,
+  ),
   has-header:true,
   has-footer: true,
   speakers-in-header: true,
@@ -150,15 +154,14 @@
   assert(
     type(custom-localization) == dictionary or custom-localization == none,
     message: "A custom localization must be a dictionary or 'none'")
-  assert(
-    type(stage-direction-color) == color,
-    message: "Stage direction color must be of type 'color' "
-  )
   assert(type(speaker-function) == function,
     message: "Speaker function must be a function")
   _theme.update(speaker-layout)
   _blockage-indent.update(blockage-indent)
   _speaker-function.update(_ => speaker-function)
+
+  let stage-direction-font = (
+  size: 12pt, style: "italic", fill: gray,) + stage-direction-font
 
   let title-case(string) = {
     return string.replace(
@@ -630,7 +633,7 @@
 
 
   show <_stage-direction-block>: it => {
-    set text(size:12pt, style: "italic", stage-direction-color)
+    set text(..stage-direction-font)
     _stage-direction-render(
       blocked: true,
       indent: indent-width
@@ -639,7 +642,7 @@
 
 
   show <_stage-direction-inline>: it => {
-    set text(size:12pt,style: "italic", stage-direction-color)
+    set text(..stage-direction-font)
     if speaker-layout == "fancy" {
       align(center)[
         #block(sticky: true, below:0.65em)[
