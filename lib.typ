@@ -282,16 +282,19 @@
 
   set page(
     margin: (top:if has-header {7.5em} else {5em}, rest:1in),
-    footer: if has-footer {
-      context{
+    footer:  context{
+      let page-label = "page_end" + str(here().page())
+      if has-footer{
         [
           #line(length:100%)
-          #label("page_end" + str(here().page()))
+          #label(page-label)
         ]
         align(
           center,
           counter(page).display((a, b) => [#a #localization("w-of") #b], both:true)
         )
+      } else {
+          [#hide([])#label(page-label)]
       }
     },
       header: if has-header {
@@ -681,5 +684,4 @@
 
 
 #let prop(body) = [#body<prop>]
-
 
