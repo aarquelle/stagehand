@@ -6,6 +6,7 @@
 #let _speaker-function = state("stagehand-speaker-function", none)
 #let _using-presence = state("stagehand-presence", false)
 
+
 #let to-string(it) = {
   if it == none {
     none
@@ -71,37 +72,38 @@
   on-stage.update((:))
 }
 
-#let longest-speaker() = context{
-  query(selector(<speaker>))
-    .map(s => to-string(s))
-    .fold("", (longest, current) =>
-      if current.len() > longest.len() { current } else { longest }
-    )
 
-}
 
-#let stage-direction(blocked: true, body) = context {
-  let indent-width = calc.min((measure(
-        _speaker-function.get()([#longest-speaker():])
-      ).width + 1em).to-absolute(), _blockage-indent.get().to-absolute())
-
+#let _stage-direction-render(blocked: true, indent: 0pt, body) = context {
   if blocked {
-    align(if _theme.get() == "blockage" {left} else {center}, box(width: if _theme.get() == "blockage" {90%} else {70%})[
-      #block(spacing: (0.0em))[
-        #align(left)[
-          #par(justify: true, spacing: 0.0em)[
-            #context{if _theme.get() == "blockage"  {h(indent-width)}}
-            #body #label("_stage-direction")
-            ]
+    align(
+      if _theme.get() == "blockage" {left} else {center}, 
+      box(
+        width: if _theme.get() == "blockage" {90%} else {70%}
+      )[
+        #block(spacing: (0.0em))[
+          #align(left)[ 
+//            #par(justify: true, spacing: 0.0em,)[#if _theme.get() == "blockage" {h(indent-width)}
+#if _theme.get() == "blockage" {h(indent)}
+              #body
+//            ]
           ]
         ]
       ]
     )
   } else {
-    [#body #label("_stage-direction")]
+    [#body]
   }
 }
 
+
+#let stage-direction(blocked: true, body
+  ) = { if blocked {
+          [#body #label("_stage-direction-block")]
+        } else {
+          [#body #label("_stage-direction-inline")]
+        }
+      }
 
 
 #let descriptions(..roles) = {
@@ -132,7 +134,11 @@
   speaker-function: smallcaps,
   break-size: 900,
   parentheses-mean-stage-directions: true,
-  stage-direction-color: gray,
+  stage-direction-font: (
+   size: 12pt,
+   style: "italic",
+   fill: gray,
+  ),
   has-header:true,
   has-footer: true,
   speakers-in-header: true,
@@ -148,15 +154,14 @@
   assert(
     type(custom-localization) == dictionary or custom-localization == none,
     message: "A custom localization must be a dictionary or 'none'")
-  assert(
-    type(stage-direction-color) == color,
-    message: "Stage direction color must be of type 'color' "
-  )
   assert(type(speaker-function) == function,
     message: "Speaker function must be a function")
   _theme.update(speaker-layout)
   _blockage-indent.update(blockage-indent)
   _speaker-function.update(_ => speaker-function)
+
+  let stage-direction-font = (
+  size: 12pt, style: "italic", fill: gray,) + stage-direction-font
 
   let title-case(string) = {
     return string.replace(
@@ -165,7 +170,7 @@
     )
   }
 
-  show <_stage-direction>: set text(style: "italic", stage-direction-color)
+
 
   let fallback_dicionary = (
     w-and: "and",
@@ -420,55 +425,12 @@
   //show heading.where(level:1): set heading(outlined: false)
 
 
-  show <speaker>: it => {
-    if speaker-layout == "fancy" {
-      align(center)[
-        #block(sticky: true, below:0.65em,
-          speaker-function[#it]
-        )
-      ]
-    } else if speaker-layout == "concise"{
-        speaker-function[
-
-          #it:]
-    } else if speaker-layout == "blockage"{
-        let indent-width = calc.min(
-          blockage-indent.to-absolute(),  (measure(
-          speaker-function[#longest-speaker():]
-        ).width + 1em).to-absolute()
-        ) - measure(speaker-function[#it:]
-        ).width - measure([:]).width
-
-        speaker-function[
-
-          #it:#h(calc.max(indent-width, 0pt))]
-    }
-  }
-
-  show <parenthetical>: it => {
-    if speaker-layout == "fancy" {
-      align(center)[
-        #block(sticky: true, below:0.65em)[
-          #stage-direction(blocked: false)[(#it)]
-        ]
-      ]
-    } else if speaker-layout == "concise" or speaker-layout == "blockage"{
-      stage-direction(blocked: false)[(#it)]
-    }
-  }
-
   show <todo>: it => {
     if todos {
       box(fill:yellow, inset: 5pt, stroke: stroke(paint: red, thickness:2pt))[
         _#it _
       ]
     }
-  }
-
-  show regex("\\([^)]+\\)"): it => {
-    if parentheses-mean-stage-directions {
-      stage-direction(blocked: false, it)
-    } else {it}
   }
 
 
@@ -575,7 +537,7 @@
         }
       }
 
-      block(sticky: true, {
+      block(sticky: true, below:1.3em, {
         pretty_print_heading(it.level, counter(heading).get())
         if to-string(it.body) != none {
           [ -- #it.body]
@@ -594,16 +556,6 @@
 
 
 
-  set par(justify: true, linebreaks: "optimized",)
-
-  show par: it => {
-    let content = to-string(it.body)
-    let characters = 0
-    if type(content) == str{
-      characters = content.len()
-    }
-    block(breakable: characters > break-size)[#it]
-  }
 
 
   [#v(0pt)<start_of_play>]
@@ -616,27 +568,146 @@
     }
   }}
 
-  context {
-    let indent-width = (measure(
-      speaker-function[#longest-speaker():]
-    ).width + 1em).to-absolute()
-    
+
+
+ context {
+  set text(size: font-size) 
+
+  let indent-width = {
+    let longest-speaker() = {
+      query(selector(<speaker>))
+        .map(s => to-string(s))
+        .fold(
+          "", 
+          (longest, current) =>
+            if current.len() > longest.len() { current } else { longest }
+        )
+    }
+    calc.min( 
+      (measure(speaker-function[#longest-speaker():] ).width 
+        + measure[#sym.space.nobreak].width
+      ).to-absolute(), 
+      (blockage-indent 
+        + measure[#sym.space.nobreak].width
+      ).to-absolute() 
+    )
+  }
+
+
+  set par(justify: true, linebreaks: "optimized",)
+
+  show par: it => {
+    context{
+      let content = to-string(it.body)
+      let direction = if type(content) == str {
+        content.match(
+          regex("^\\s*\\(\\s*(.+)\\s*\\)\\s*$")
+        )
+      } else {
+        none
+      }
+
+    if parentheses-mean-stage-directions and direction != none { [
+     #direction.captures.at(0) #label("_stage-direction-block") 
+      ]
+    } else {
+      let characters = if type(content) == str {
+        content.len()
+      } else {
+        0
+      }
+      //it
+      block(breakable: characters > break-size)[#it]
+    }
+  }
+}
+
+
+  show regex("\\(.+\\)"): it => {
+    if parentheses-mean-stage-directions { [
+        #it #label("_stage-direction-inline")
+      ]
+    } else {it}
+  }
+
+
+
+  show <_stage-direction-block>: it => {
+    set text(..stage-direction-font)
+    _stage-direction-render(
+      blocked: true,
+      indent: indent-width
+    )[#it] 
+  }
+
+
+  show <_stage-direction-inline>: it => {
+    set text(..stage-direction-font)
+    if speaker-layout == "fancy" {
+      align(center)[
+        #block(sticky: true, below:0.65em)[
+          #it
+        ]
+      ]
+    } else if speaker-layout == "concise" or speaker-layout == "blockage"{
+      it
+    }
+  }
+
+
+  show <parenthetical>: it => {
+    if speaker-layout == "fancy" {
+      align(center)[
+        #block(sticky: true, below:0.65em)[
+          #stage-direction(blocked: false)[(#it)]
+        ]
+      ]
+    } else if speaker-layout == "concise" or speaker-layout == "blockage"{
+      stage-direction(blocked: false)[(#it)]
+    }
+  }
+
+
+    show <speaker>: it => {
+      parbreak()
+      if speaker-layout == "fancy" {
+        align(center)[
+          #block(sticky: true, below: 0.65em,
+            speaker-function[#it]
+          )
+        ]
+      } else if speaker-layout == "concise" {
+        speaker-function[#it:]
+      } else if speaker-layout == "blockage" {
+        let label = speaker-function[#it:]
+        let gap = ( calc.max(
+          indent-width - measure(label).width - measure[#sym.space.nobreak].width ,
+          0pt)
+        )
+        label + h(gap)
+      }
+    }
+
     set par(
       justify: true,
-      linebreaks: "optimized",
-      hanging-indent: if speaker-layout == "blockage" { calc.min(blockage-indent.to-absolute(), indent-width) } else { 0em },
+      linebreaks: "optimized", 
+      hanging-indent: if speaker-layout == "blockage" {
+       indent-width
+      } else { 0em },
     )
 
     play
   }
 
+
   [#v(0pt)<end_of_play>]
+
   set page(header: none, footer: none)
   show heading: it => {
     context{
-    if it.level == 1 or counter(heading).get().at(1) > 1 {
-      pagebreak()
-    }
+      if it.level == 1 or counter(heading).get().at(1) > 1 {
+        pagebreak()
+      }
     }
     it.body
   }
@@ -713,13 +784,12 @@
   [
     #name<speaker>
     #if t != false [#metadata(t)<tagged_speaker>]
-    #if(p != none) [
-        #p<parenthetical>
-    ]
+    #if(p != none) {
+      stage-direction(blocked:false)[(#p)] 
+    }
   ]
 }
 
 
 #let prop(body) = [#body<prop>]
-
 
